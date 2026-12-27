@@ -1281,6 +1281,36 @@ static int create_url_list(
 }
 
 /*!
+ * \brief Return 1 if two IPv6 addresses share the first prefix bits.
+ *
+ * A length of 0, or above 128, means the prefix is not known. The
+ * addresses are then treated as not matching, so a callback is not
+ * accepted just because the prefix was never filled in.
+ */
+static int ipv6_prefix_equal(
+	const struct in6_addr *a, const struct in6_addr *b, unsigned prefix)
+{
+	unsigned bytes;
+	unsigned bits;
+
+	if (prefix == 0 || prefix > 128) {
+		return 0;
+	}
+	bytes = prefix / 8;
+	bits = prefix % 8;
+	if (bytes > 0 && memcmp(a->s6_addr, b->s6_addr, bytes) != 0) {
+		return 0;
+	}
+	if (bits != 0) {
+		unsigned char mask = (unsigned char)(0xffu << (8 - bits));
+		if (((a->s6_addr[bytes] ^ b->s6_addr[bytes]) & mask) != 0) {
+			return 0;
+		}
+	}
+	return 1;
+}
+
+/*!
  * \brief Validate that the URLs passed by the user are on the same network
  * segment than the device.
  *
@@ -1375,10 +1405,12 @@ int gena_validate_delivery_urls(
 				genaAddr6 = &genaAddr6UlaGua;
 				if_prefix = gIF_IPV6_ULA_GUA_PREFIX_LENGTH;
 			}
-			/* We assume that IPv6 prefix is a multiple of 8 */
-			if (memcmp(deliveryAddr6->sin6_addr.s6_addr,
-				    genaAddr6->s6_addr,
-				    if_prefix / 8)) {
+			/* Compare every bit of the prefix. Dividing the
+			 * length by 8 drops the last bits, so a /60
+			 * prefix was checked as a /56. */
+			if (!ipv6_prefix_equal(&deliveryAddr6->sin6_addr,
+				    genaAddr6,
+				    if_prefix)) {
 				inet_ntop(AF_INET6,
 					&deliveryAddr6->sin6_addr,
 					deliveryAddrString,

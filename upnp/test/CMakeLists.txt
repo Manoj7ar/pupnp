@@ -651,6 +651,32 @@ if(UPNP_BUILD_STATIC)
 		COMMAND test-upnp-http-chunked-cost)
 endif()
 
+# gena_validate_delivery_urls() has hidden visibility in the shared
+# library, so this test links the static library only.
+if(UPNP_BUILD_STATIC)
+	add_executable(test-upnp-gena-ipv6-prefix test_gena_ipv6_prefix.c)
+	target_link_libraries(test-upnp-gena-ipv6-prefix PRIVATE upnp_static)
+	target_include_directories(
+		test-upnp-gena-ipv6-prefix
+		PRIVATE ${PUPNP_BINARY_DIR}
+		PRIVATE ${PUPNP_BINARY_DIR}/upnp/inc
+		PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../inc
+		PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/inc
+		PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/threadutil
+		PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../ixml/inc
+	)
+	target_compile_definitions(test-upnp-gena-ipv6-prefix
+		PRIVATE $<$<BOOL:${MSVC}>:UPNP_USE_MSVCPP>)
+	if(HAVE_MACRO_PREFIX_MAP)
+		target_compile_options(
+			test-upnp-gena-ipv6-prefix
+			PRIVATE -fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=.
+		)
+	endif()
+	add_test(NAME test-upnp-gena-ipv6-prefix
+		COMMAND test-upnp-gena-ipv6-prefix)
+endif()
+
 # GHSA-wcf8-pjfj-w9wv: installing an alias after the previous one was
 # uninstalled while an HTTP handler still held it released the old alias a
 # second time (use after free, double free).  Detected by ASan.
